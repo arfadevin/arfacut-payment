@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="hi">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Arfa Cut - Plans</title>
+<style>
+  body { margin:0; background:#1E0B36; color:#fff; font-family:system-ui,sans-serif; }
+  main { max-width:520px; margin:0 auto; padding:24px; }
+  video { width:100%; border-radius:16px; background:#000; }
+  .card { background:#2A124C; border-radius:16px; padding:16px; margin-top:16px; }
+  button { width:100%; padding:14px; border-radius:12px; border:0; background:#FACC15; color:#1E0B36; font-weight:800; font-size:16px; margin-top:10px; cursor:pointer; }
+  .price { font-size:22px; font-weight:800; }
+  .msg { color:#FACC15; margin-top:12px; min-height:20px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Arfa Cut Plans</h1>
+  <!-- Setup video: file ko assets/setup.mp4 me rakhein ya YouTube embed karein -->
+  <video controls playsinline src="assets/setup.mp4"></video>
+
+  <div class="card">
+    <p>Login karke plan chuno. Payment ke baad access automatic milega, koi token nahi dalna.</p>
+    <input id="idToken" type="hidden" />
+  </div>
+
+  <div id="plans"></div>
+  <div id="msg" class="msg"></div>
+</main>
+
+<script type="module">
+const API = 'https://arfacut-worker.YOUR-SUBDOMAIN.workers.dev'
+const FIREBASE_CONFIG = {
+  apiKey: 'AIzaSyBGZT3MPQl4YE08NO62T8xK2TQGg19KxWo',
+  authDomain: 'arfacutedit.firebaseapp.com',
+  projectId: 'arfacutedit',
+}
+const say = (t) => (document.getElementById('msg').textContent = t)
+
+// Firebase login: same Firebase project as main app
+const { initializeApp } = await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js')
+const { getAuth, GoogleAuthProvider, signInWithPopup, onAuthStateChanged } =
+  await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js')
+const auth = getAuth(initializeApp(FIREBASE_CONFIG))
+
+async function loadPlans() {
+  const res = await fetch(API + '/api/plans')
+  const { plans = [] } = await res.json()
+  const box = document.getElementById('plans')
+  box.innerHTML = ''
+  plans.forEach((p) => {
+    const div = document.createElement('div')
+    div.className = 'card'
+    div.innerHTML = `<div class="price">${p.name}</div><p>${(p.features || []).join(' · ')}</p><button>Subscribe</button>`
+    div.querySelector('button').onclick = () => subscribe(p.id)
+    box.appendChild(div)
+  })
+}
+
+async function subscribe(planId) {
+  const user = auth.currentUser
+  if (!user) return say('Pehle login karein.')
+  const idToken = await user.getIdToken()
+  const res = await fetch(API + '/api/pay/subscribe', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ idToken, planId }),
+  })
+  const data = await res.json()
+  if (!res.ok) return say('Payment shuru nahi hua. Dobara try karein.')
+  location.href = data.shortUrl
+}
+
+onAuthStateChanged(auth, (user) => {
+  if (!user) {
+    say('Plan lene ke liye login karein.')
+    signInWithPopup(auth, new GoogleAuthProvider()).catch(() => say('Login fail hua.'))
+  } else {
+    say(`Login: ${user.email}`)
+  }
+})
+
+loadPlans()
+</script>
+</body>
+</html>
